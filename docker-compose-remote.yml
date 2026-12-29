@@ -18,7 +18,7 @@ services:
       retries: 20
       start_period: 120s
     volumes:
-      - ch_data:/var/lib/clickhouse
+      - /export/data/docker/volumes/uptrace_ch_data/_data:/var/lib/clickhouse
     ports:
       - '8123:8123'
       - '9000:9000'
@@ -42,7 +42,7 @@ services:
       retries: 20
       start_period: 10s
     volumes:
-      - 'pg_data3:/var/lib/postgresql/data/pgdata'
+      - /export/data/docker/volumes/uptrace_pg_data3/_data:/var/lib/postgresql/data/pgdata
     ports:
       - '5434:5432'
 
@@ -165,8 +165,7 @@ services:
 #    volumes:
 #      - '/:/host:ro,rslave'
 
-volumes:
-  ch_data:
-  pg_data3:
-    # prometheus_data:
-    # mailpit_data:
+# Data lives directly on /export/data via bind mounts above (avoiding symlinks in /var/lib/docker/volumes).
+# volumes:
+#   prometheus_data:
+#   mailpit_data:

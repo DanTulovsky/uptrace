@@ -1,7 +1,9 @@
+name: uptrace
+
 services:
   clickhouse:
     image: clickhouse/clickhouse-server:26.3
-    restart: on-failure
+    restart: unless-stopped
     environment:
       CLICKHOUSE_USER: uptrace
       CLICKHOUSE_PASSWORD: uptrace
@@ -20,7 +22,7 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    restart: on-failure
+    restart: unless-stopped
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_USER: uptrace
@@ -38,7 +40,7 @@ services:
 
   redis:
     image: redis:6.2.2-alpine
-    restart: on-failure
+    restart: unless-stopped
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 1s
@@ -47,7 +49,7 @@ services:
 
   uptrace:
     image: 'uptrace/uptrace:2.2.0'
-    restart: on-failure
+    restart: unless-stopped
     # Uptrace takes up to 45s to stop with its default service.shutdown
     # timeouts; Docker kills a container after 10s unless this is longer.
     stop_grace_period: 60s
@@ -70,20 +72,23 @@ services:
 
   otelcol:
     image: otel/opentelemetry-collector-contrib:0.123.0
-    restart: on-failure
+    restart: unless-stopped
     volumes:
       - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml
     ports:
-      - '4317:4317'
-      - '4318:4318'
+      - '4337:4317'
+      - '4338:4318'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     depends_on:
-      - uptrace
+      uptrace:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   mailpit:
     image: axllent/mailpit
-    restart: always
+    restart: unless-stopped
     ports:
       - 1025:1025
       - 8025:8025
@@ -97,23 +102,24 @@ services:
 
   vector:
     image: timberio/vector:0.28.X-alpine
+    restart: unless-stopped
     volumes:
       - ./vector.toml:/etc/vector/vector.toml:ro
 
   grafana:
     image: grafana/grafana:12.0.0
-    restart: on-failure
+    restart: unless-stopped
     volumes:
       - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
       - ./grafana/custom.ini:/etc/grafana/grafana.ini
     ports:
-      - '3000:3000'
+      - '3300:3000'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
 
   prometheus:
     image: prom/prometheus:v2.36.2
-    restart: always
+    restart: unless-stopped
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus

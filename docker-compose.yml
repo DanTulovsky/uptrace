@@ -1,7 +1,7 @@
 services:
   clickhouse:
     image: clickhouse/clickhouse-server:25.3.3
-    restart: on-failure
+    restart: unless-stopped
     environment:
       CLICKHOUSE_DB: uptrace
       CLICKHOUSE_USER: uptrace
@@ -11,9 +11,10 @@ services:
       KEEPER_ID: 1
     healthcheck:
       test: ['CMD', 'wget', '--spider', '-q', 'localhost:8123/ping']
-      interval: 1s
-      timeout: 1s
-      retries: 30
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
     volumes:
       - ch_data5:/var/lib/clickhouse
       - ./config/clickhouse/config.xml:/etc/clickhouse-server/config.d/config.xml
@@ -27,11 +28,17 @@ services:
 
   postgres:
     image: postgres:15-alpine
-    restart: on-failure
+    restart: unless-stopped
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_USER: uptrace
       POSTGRES_PASSWORD: uptrace
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U uptrace']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
     volumes:
       - 'pg_data:/var/lib/postgresql/data/pgdata'
     ports:
@@ -39,7 +46,7 @@ services:
 
   otelcol:
     image: otel/opentelemetry-collector-contrib:0.88.0
-    restart: on-failure
+    restart: unless-stopped
     volumes:
       - ./config/otel-collector.yaml:/etc/otelcol-contrib/config.yaml
     ports:
@@ -50,7 +57,7 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.24.0
-    restart: on-failure
+    restart: unless-stopped
     volumes:
       - ./config/alertmanager.yml:/etc/alertmanager/config.yml
       - alertmanager_data:/alertmanager
@@ -62,6 +69,7 @@ services:
 
   vector:
     image: timberio/vector:0.28.X-alpine
+    restart: unless-stopped
     volumes:
       - ./config/vector.toml:/etc/vector/vector.toml:ro
     extra_hosts:
@@ -69,7 +77,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:19.0.2
-    restart: on-failure
+    restart: unless-stopped
     ports:
       - 9090:8080
     environment:
@@ -79,7 +87,7 @@ services:
 
   grafana:
     image: grafana/grafana:10.3.1
-    restart: on-failure
+    restart: unless-stopped
     volumes:
       - ./config/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
       - ./config/grafana/custom.ini:/etc/grafana/grafana.ini
@@ -90,7 +98,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v2.36.2
-    restart: always
+    restart: unless-stopped
     volumes:
       - ./config/prometheus/:/etc/prometheus/
       - prometheus_data:/prometheus
@@ -115,7 +123,7 @@ services:
 
   mailpit:
     image: axllent/mailpit
-    restart: always
+    restart: unless-stopped
     ports:
       - 1025:1025
       - 8025:8025
